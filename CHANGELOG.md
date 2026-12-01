@@ -4,6 +4,8 @@ All notable changes to brady-bunch. Each release's section is used as its GitHub
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-30
+
 ### Added
 
 - Per-app `minimized = true` (also in `[defaults]`): the app starts without a tile, listed in a strip along the bottom of the window with its name and state. Click it to give it a tile. Every tile header also has a minimize button that moves an app to the strip at runtime. Status JSON has a `minimized` field for each app.
