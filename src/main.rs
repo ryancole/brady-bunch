@@ -57,6 +57,15 @@ struct Run {
     reply: Reply,
 }
 
+/// A click target drawn on the host besides links.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Hit {
+    /// A tile header's minimize button.
+    Minimize(usize),
+    /// An entry in the minimized strip: give it its tile back.
+    Restore(usize),
+}
+
 struct Ui {
     hwnd: HWND,
     title: String,
@@ -93,8 +102,17 @@ struct Ui {
     focused: Option<usize>,
     /// Which tiles were in the grid at the last layout.
     shown: Vec<bool>,
+    /// Apps shown in the strip at the bottom of the window instead of as a tile.
+    minimized: Vec<bool>,
+    /// What the left button went down on; a button or strip entry acts only if it's
+    /// released on the same one.
+    pressed: Option<Hit>,
     /// Header links drawn in the last paint: (child, rect).
     links: Vec<(usize, RECT)>,
+    /// Header minimize buttons drawn in the last paint.
+    min_buttons: Vec<(usize, RECT)>,
+    /// Entries of the minimized strip drawn in the last paint.
+    chips: Vec<(usize, RECT)>,
     dpi: u32,
     font: HFONT,
     link_font: HFONT,
@@ -276,7 +294,11 @@ unsafe fn run(cfg: config::Loaded, config_path: PathBuf) -> Result<()> {
                 zoomed: None,
                 focused: None,
                 shown: Vec::new(),
+                minimized: cfg.entries.iter().map(|e| e.minimized && !e.task).collect(),
+                pressed: None,
                 links: Vec::new(),
+                min_buttons: Vec::new(),
+                chips: Vec::new(),
                 dpi,
                 font: message_font(dpi, false),
                 link_font: message_font(dpi, true),
@@ -361,6 +383,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 LRESULT(0)
             }
             WM_LBUTTONDOWN => {
+                with_ui(|ui| ui.pressed = ui.hit(point(lp)));
                 // A click on the host itself (a header or empty tile) takes focus off the tiles.
                 if with_ui(|ui| ui.clear_focus()).unwrap_or(false) {
                     let _ = SetFocus(Some(hwnd));
@@ -379,7 +402,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let mut pt = POINT::default();
                 let _ = GetCursorPos(&mut pt);
                 let _ = ScreenToClient(hwnd, &mut pt);
-                if with_ui(|ui| ui.link_at(pt).is_some() || ui.restartable_at(pt).is_some()).unwrap_or(false)
+                if with_ui(|ui| ui.link_at(pt).is_some() || ui.hit(pt).is_some() || ui.restartable_at(pt).is_some())
+                    .unwrap_or(false)
                     && let Ok(hand) = LoadCursorW(None, IDC_HAND)
                 {
                     SetCursor(Some(hand));
@@ -550,10 +574,39 @@ impl Ui {
         (0..self.children.len()).find(|&i| self.children[i].cfg.task && !self.children[i].is_done())
     }
 
-    /// Whether each tile is in the grid: selected apps always, tasks only while running setup.
+    /// Whether each tile is in the grid: selected apps unless minimized, tasks only while running setup.
     fn shown_tiles(&self) -> Vec<bool> {
         let task = self.current_task();
-        (0..self.children.len()).map(|i| self.selected[i] && (!self.children[i].cfg.task || Some(i) == task)).collect()
+        (0..self.children.len())
+            .map(|i| self.selected[i] && !self.minimized[i] && (!self.children[i].cfg.task || Some(i) == task))
+            .collect()
+    }
+
+    /// The minimized apps, in config order.
+    fn tray(&self) -> Vec<usize> {
+        (0..self.children.len()).filter(|&i| self.selected[i] && self.minimized[i]).collect()
+    }
+
+    /// The strip of minimized apps along the bottom of the window, if there are any.
+    fn tray_rect(&self, client: &RECT) -> Option<RECT> {
+        if self.tray().is_empty() {
+            return None;
+        }
+        let margin = self.scale(MARGIN);
+        let bottom = client.bottom - margin;
+        Some(RECT { left: client.left + margin, right: client.right - margin, top: bottom - self.scale(HEADER_H), bottom })
+    }
+
+    /// The client area left for the grid, above the minimized strip.
+    fn grid_area(&self) -> RECT {
+        let mut client = RECT::default();
+        unsafe {
+            let _ = GetClientRect(self.hwnd, &mut client);
+        }
+        if let Some(t) = self.tray_rect(&client) {
+            client.bottom = t.top - self.scale(GAP) + self.scale(MARGIN);
+        }
+        client
     }
 
     /// Tile rects for each child: a near-square grid; a short last row stretches to fill.
@@ -562,10 +615,7 @@ impl Ui {
         let shown = self.shown_tiles();
         let visible: Vec<usize> = (0..shown.len()).filter(|&i| shown[i]).collect();
         let n = visible.len();
-        let mut client = RECT::default();
-        unsafe {
-            let _ = GetClientRect(self.hwnd, &mut client);
-        }
+        let client = self.grid_area();
         let mut out = vec![RECT::default(); self.children.len()];
         if n == 0 {
             return out;
@@ -624,6 +674,9 @@ impl Ui {
 
     fn toggle_zoom_at(&mut self, pt: POINT) {
         let cells = self.cells();
+        if self.hit(pt).is_some() {
+            return;
+        }
         let hit = cells.iter().enumerate().position(|(i, cell)| {
             let (h, _) = self.split(cell);
             !self.is_hidden(i) && contains(&h, pt)
@@ -645,7 +698,7 @@ impl Ui {
     }
 
     fn split(&self, cell: &RECT) -> (RECT, RECT) {
-        let header_h = self.scale(24);
+        let header_h = self.scale(HEADER_H);
         let header = RECT { bottom: cell.top + header_h, ..*cell };
         let body = RECT { top: cell.top + header_h, ..*cell };
         (header, body)
@@ -697,6 +750,7 @@ impl Ui {
             let old_font = SelectObject(hdc, self.font.into());
             SetBkMode(hdc, TRANSPARENT);
             let pad = self.scale(8);
+            let mut min_buttons = Vec::new();
 
             for (i, cell) in cells.iter().enumerate() {
                 if self.is_hidden(i) {
@@ -712,7 +766,18 @@ impl Ui {
                     header
                 };
                 FillRect(hdc, &h, brush);
-                let text_rc = RECT { left: h.left + pad, right: h.right - pad, ..h };
+                let mut text_rc = RECT { left: h.left + pad, right: h.right - pad, ..h };
+                if !c.cfg.task {
+                    let btn = RECT { left: h.right - (h.bottom - h.top), ..h };
+                    // A short bar low in the button, like a title bar's minimize button.
+                    let (w, t) = (self.scale(10), self.scale(1).max(1));
+                    let (cx, y) = ((btn.left + btn.right) / 2, (btn.top + btn.bottom) / 2 + self.scale(3));
+                    let bar = CreateSolidBrush(DIM);
+                    FillRect(hdc, &RECT { left: cx - w / 2, right: cx + w / 2, top: y, bottom: y + t }, bar);
+                    let _ = DeleteObject(bar.into());
+                    min_buttons.push((i, btn));
+                    text_rc.right = btn.left;
+                }
                 let (status, color) = self.status_text(i);
                 let status_w = text_width(hdc, &status).min((text_rc.right - text_rc.left) / 2);
                 draw_text(hdc, &status, text_rc, color, DT_RIGHT);
@@ -746,11 +811,39 @@ impl Ui {
                 }
             }
 
+            let mut chips = Vec::new();
+            if let Some(strip) = self.tray_rect(&client) {
+                if self.shown_tiles().iter().all(|s| !s) {
+                    let hint = "Every app is minimized. Click one below to show its tile.";
+                    draw_text(hdc, hint, self.grid_area(), DIM, DT_CENTER);
+                }
+                let tray = self.tray();
+                let gap = self.scale(GAP) / 2;
+                let n = tray.len() as i32;
+                let fair = ((strip.right - strip.left) - gap * (n - 1)) / n;
+                let mut left = strip.left;
+                for &i in &tray {
+                    let c = &self.children[i];
+                    let (status, color) = self.status_text(i);
+                    let natural = text_width(hdc, &c.name) + text_width(hdc, &status) + 3 * pad;
+                    let rc = RECT { left, right: (left + natural.min(fair)).min(strip.right), ..strip };
+                    FillRect(hdc, &rc, if c.crashed { header_crashed } else { header });
+                    let inner = RECT { left: rc.left + pad, right: rc.right - pad, ..rc };
+                    let status_w = text_width(hdc, &status).min((inner.right - inner.left) / 2);
+                    draw_text(hdc, &status, inner, color, DT_RIGHT);
+                    draw_text(hdc, &c.name, RECT { right: inner.right - status_w - pad, ..inner }, TEXT, DT_LEFT);
+                    chips.push((i, rc));
+                    left = rc.right + gap;
+                }
+            }
+
             SelectObject(hdc, old_font);
             for brush in [bg, header, header_focused, header_crashed, panel] {
                 let _ = DeleteObject(brush.into());
             }
             let _ = EndPaint(self.hwnd, &ps);
+            self.min_buttons = min_buttons;
+            self.chips = chips;
         }
         self.links = links;
     }
@@ -851,7 +944,40 @@ impl Ui {
         self.links.iter().find(|(_, rc)| contains(rc, pt)).map(|(i, _)| *i)
     }
 
+    /// The minimize button or minimized-strip entry under `pt`, from the last paint.
+    fn hit(&self, pt: POINT) -> Option<Hit> {
+        let at = |list: &[(usize, RECT)]| list.iter().find(|(_, rc)| contains(rc, pt)).map(|(i, _)| *i);
+        at(&self.min_buttons).map(Hit::Minimize).or_else(|| at(&self.chips).map(Hit::Restore))
+    }
+
+    /// Move app `i` out of the grid into the strip at the bottom, or back.
+    fn set_minimized(&mut self, i: usize, on: bool) {
+        if self.minimized[i] == on {
+            return;
+        }
+        self.minimized[i] = on;
+        if on {
+            if self.focused == Some(i) {
+                self.focused = None;
+                unsafe {
+                    let _ = SetFocus(Some(self.hwnd));
+                }
+            }
+            self.zoomed = self.zoomed.filter(|&z| z != i);
+        }
+        self.layout();
+    }
+
     fn click(&mut self, pt: POINT) {
+        // Acts only on a press and release on the same target, so the second click of a
+        // double-click doesn't hit whatever moved under the pointer.
+        if let Some(h) = self.pressed.take().filter(|&h| self.hit(pt) == Some(h)) {
+            match h {
+                Hit::Minimize(i) => self.set_minimized(i, true),
+                Hit::Restore(i) => self.set_minimized(i, false),
+            }
+            return;
+        }
         if let Some(i) = self.link_at(pt) {
             if let Some(url) = &self.children[i].cfg.url {
                 unsafe {
@@ -1093,6 +1219,7 @@ impl Ui {
                     } else {
                         added.push(i);
                     }
+                    self.minimized.push(e.minimized && !e.task);
                     self.children.push(c);
                     self.selected.push(true);
                     self.start_after_stop.push(false);
@@ -1254,6 +1381,7 @@ impl Ui {
             "depends_on": self.deps[i].iter().map(|&d| self.children[d].name.as_str()).collect::<Vec<_>>(),
             "command": c.cfg.command,
             "url": c.cfg.url,
+            "minimized": self.minimized[i],
             "log": c.cfg.log,
             "last_stop": c.last_stop.map(|s| json!({ "by": s.by.as_str(), "ms": s.ms })),
             "healthy": c.healthy,
@@ -1350,6 +1478,8 @@ impl Ui {
     }
 }
 
+/// Height of a tile header and of the minimized strip, in 96-DPI pixels.
+const HEADER_H: i32 = 24;
 /// Space between the window edge and the tiles, in 96-DPI pixels.
 const MARGIN: i32 = 10;
 /// Space between neighbouring tiles, in 96-DPI pixels.

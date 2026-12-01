@@ -158,6 +158,7 @@ If `run`'s task fails, it exits `4`, the task's tile shows its output, and the a
       "depends_on": ["build", "db"],
       "command": "dotnet run --no-build --project src\\Api",
       "url": "https://localhost:8002",
+      "minimized": false,
       "log": null,
       "last_stop": null,
       "healthy": null,
@@ -187,7 +188,7 @@ If `run`'s task fails, it exits `4`, the task's tile shows its output, and the a
 | `stopping` | Being stopped (shutdown, or `brady-ctl stop`). |
 | `stopped` | Stopped. `last_stop` says how: `{"by": "ctrl-c" \| "close" \| "kill" \| "exited", "ms": 1834}`. |
 
-Times are UTC, ISO 8601 with milliseconds; `now` is the host's clock, to compare against. `launched_at` is when the current (or last) run was launched, so after `brady-ctl restart` it tells you whether you're looking at the new process. `ready_at` is when it became ready (for apps without a `ready` check, the launch time; `null` for tasks). `exited_at` is when it exited, failed to launch or was stopped, and is cleared at the next launch. `uptime_ms` is set while it's running. `healthy` is `null` without a `health` check (or before the app is ready), else `true`/`false`. `crashed` is `true` from an exit with a non-zero code or a failed launch (not a stop) until the app is launched again.
+Times are UTC, ISO 8601 with milliseconds; `now` is the host's clock, to compare against. `launched_at` is when the current (or last) run was launched, so after `brady-ctl restart` it tells you whether you're looking at the new process. `ready_at` is when it became ready (for apps without a `ready` check, the launch time; `null` for tasks). `exited_at` is when it exited, failed to launch or was stopped, and is cleared at the next launch. `uptime_ms` is set while it's running. `healthy` is `null` without a `health` check (or before the app is ready), else `true`/`false`. `minimized` is whether the app is in the strip at the bottom of the window instead of the grid, as the window currently has it (always `false` for tasks). `crashed` is `true` from an exit with a non-zero code or a failed launch (not a stop) until the app is launched again.
 
 `ready` is what dependents wait for. `pid` is the launched process (for console apps, `conhost.exe`) and is `null` when nothing is running. `event_log` and each app's `log` are absolute paths with `.` and `..` resolved (`null` when not set). To see an app's output, use `brady-ctl tail <app>`, or `log` in the config; for the host's events, `brady-ctl events`.
 
@@ -207,7 +208,7 @@ Top level:
 | `remember_layout` | bool | `true` | Restore the window's position, size, maximized state and zoomed tile from the last run of this config. Stored in `%LOCALAPPDATA%\brady-bunch\layouts`, not next to the config. When there's a saved layout, it wins over `maximized`. |
 | `min_version` | string | none | The oldest brady-bunch that can run this config, e.g. `"0.6.0"`. Checked before anything else, so an older brady-bunch says `This config needs brady-bunch 0.6.0 or newer; this is 0.5.1` instead of rejecting a newer key. Versions before 0.6.0 don't know this key and report it as unknown. |
 | `[profiles]` | table | none | Named selections for `--profile`: `webdev = { skip = ["worker", "functions"] }`, `api-only = { only = ["api"] }`. `only` and `skip` work like the command-line flags, and can name tasks. |
-| `[defaults]` | table | none | Values for every `[[app]]` that doesn't set them. Allowed keys: `cwd`, `console`, `shutdown`, `shutdown_timeout_ms`, `restart`, `restart_delay_ms`, `env`, `path_prepend`, `path_append`, `encoding`, `exit_with`, `quick_edit`. `env` tables are merged, with the app's own values winning; `path_prepend`/`path_append` lists are joined, the app's own folders first. Doesn't apply to `[[task]]`. |
+| `[defaults]` | table | none | Values for every `[[app]]` that doesn't set them. Allowed keys: `cwd`, `console`, `shutdown`, `shutdown_timeout_ms`, `restart`, `restart_delay_ms`, `env`, `path_prepend`, `path_append`, `encoding`, `exit_with`, `quick_edit`, `minimized`. `env` tables are merged, with the app's own values winning; `path_prepend`/`path_append` lists are joined, the app's own folders first. Doesn't apply to `[[task]]`. |
 | `[[task]]` | table array | none | Setup steps (below). |
 | `[[app]]` | table array | required, at least one | One entry per program. Tiles are in config order. |
 
@@ -230,6 +231,7 @@ Per `[[app]]`:
 | `log` | path | none | Copy the app's console output to this file, as UTF-8 with colour codes removed, while it still shows in the tile. Emptied when the host starts; restarts append, with a `---- <time> start` line before each run and `---- <time> exited with code N` after. Relative to the config file. Console apps only. See the caveat under Logs. |
 | `encoding` | `"utf-8"`, `"oem"` or `"ansi"` | `"utf-8"` | What the app writes when its output is copied (`log` or `ready.log`); ignored otherwise. See Logs. |
 | `url` | string | none | Shown as a link in the tile header; clicking it opens the default browser. |
+| `minimized` | bool | `false` | Start without a tile. The app runs, is checked and is shut down as usual; it's listed in the strip at the bottom of the window instead of the grid (see Tiles). |
 | `quick_edit` | bool | `false` | Leave the console's QuickEdit mode as the user's console settings have it. By default it's turned off (see Tiles). |
 | `exit_with` | `"all"` or `"main"` | `"all"` | What counts as the app exiting. `all`: every process it started has exited. `main`: the launched process has exited (for console apps, the program running inside the console), and anything it left behind is killed. Use `main` for `dotnet run`/`dotnet watch` and other tools that leave background servers running. |
 | `shutdown` | `"auto"`, `"ctrl-c"`, `"close"` or `"kill"` | `"auto"` | How this app is stopped (see Shutdown). |
@@ -379,6 +381,8 @@ Clicking inside a tile gives that app keyboard focus, so you can type into conso
 QuickEdit is off in embedded consoles, so clicking one can't start a text selection, which would block the app's next console write and freeze a chatty server. To select text, press Ctrl+M (mark mode) in the console, or set `quick_edit = true` on the app. Once an app has exited, its kept-open console has QuickEdit on.
 
 Double-clicking a tile's header zooms that tile to fill the window, hiding the others (their apps keep running). Zooming a tile also focuses it. Double-clicking again restores the grid.
+
+The **_** button at the right of an app's header minimizes the tile: the app keeps running, and moves to a strip along the bottom of the window, which shows each minimized app's name and state (red if it crashed). Clicking it there puts its tile back in the grid. Apps with `minimized = true` start there. Changes made in the window last until the host exits; they aren't saved with the layout.
 
 When an app crashes (exits on its own with a non-zero code, or fails to launch), its header turns red and the host's taskbar button flashes until the window is brought to the front. The red stays until the app is launched again. Stops (shutdown, `brady-ctl stop`) never count. `flash_on_crash = false` turns off the flashing.
 

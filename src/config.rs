@@ -194,6 +194,7 @@ pub struct Defaults {
     env: Option<BTreeMap<String, String>>,
     exit_with: Option<ExitWith>,
     quick_edit: Option<bool>,
+    minimized: Option<bool>,
     path_prepend: Option<Vec<String>>,
     path_append: Option<Vec<String>>,
     encoding: Option<Encoding>,
@@ -249,6 +250,9 @@ pub struct AppConfig {
     pub quick_edit: bool,
     /// Shown as a link in the tile header.
     pub url: Option<String>,
+    /// Start without a tile: listed in the strip at the bottom of the window instead.
+    #[serde(default)]
+    pub minimized: bool,
     /// A `[[task]]`: runs to completion before the apps start.
     #[serde(skip)]
     pub task: bool,
@@ -1078,6 +1082,15 @@ mod tests {
         assert_eq!(l.entries[0].env.get("b").map(String::as_str), Some("mine"));
         assert!(!l.entries[0].env.contains_key("B"));
         assert_eq!(l.entries[1].exit_with, ExitWith::All);
+    }
+
+    #[test]
+    fn minimized_is_per_app_with_a_default_and_not_for_tasks() {
+        let l = load_str("[defaults]\nminimized = true\n[[app]]\ncommand = 'x'\n[[app]]\ncommand = 'y'\nminimized = false\n")
+            .unwrap();
+        assert!(l.entries[0].minimized && !l.entries[1].minimized);
+        let e = load_str("[[task]]\ncommand = 't'\nminimized = true\n[[app]]\ncommand = 'y'\n").unwrap_err();
+        assert!(e.contains("minimized"), "{e}");
     }
 
     #[test]

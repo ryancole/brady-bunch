@@ -74,6 +74,7 @@ See [Startup Order and Readiness](Startup-Order-and-Readiness) for details.
 | `log` | none | Copy console output to this file, as UTF-8 without colour codes. Console apps only. See [Logs](Logs) for the trade-off. |
 | `encoding` | `"utf-8"` | `"utf-8"`, `"oem"` or `"ansi"`: what the app writes, when its output is copied (`log` or `ready = { log = ... }`). |
 | `url` | none | Clickable link in the tile header. |
+| `minimized` | `false` | Start without a tile: the app runs as usual, and is listed in the strip at the bottom of the window. Click it there to show its tile. |
 | `quick_edit` | `false` | Leave the console's QuickEdit mode on. It's off by default so a stray click can't freeze the app. |
 
 ## `[[task]]`
@@ -99,4 +100,4 @@ env = { DOTNET_ENVIRONMENT = "Development" }
 path_prepend = ['C:\Program Files\nodejs']
 ```
 
-Allowed keys: `cwd`, `console`, `shutdown`, `shutdown_timeout_ms`, `restart`, `restart_delay_ms`, `env`, `path_prepend`, `path_append`, `encoding`, `exit_with`, `quick_edit`. `env` tables are merged (the app's values win), and `path_prepend`/`path_append` lists are joined (the app's folders first).
+Allowed keys: `cwd`, `console`, `shutdown`, `shutdown_timeout_ms`, `restart`, `restart_delay_ms`, `env`, `path_prepend`, `path_append`, `encoding`, `exit_with`, `quick_edit`, `minimized`. `env` tables are merged (the app's values win), and `path_prepend`/`path_append` lists are joined (the app's folders first).

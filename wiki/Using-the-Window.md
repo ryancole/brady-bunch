@@ -18,6 +18,12 @@ To select text, press **Ctrl+M** (mark mode) in the console. To have normal mous
 
 **Double-click a tile's header** to make it fill the window; the other apps keep running. Double-click again to go back to the grid. The zoomed tile is remembered for the next run, along with the window's position and size (`remember_layout = false` turns that off).
 
+## Minimizing a tile
+
+Click the **_** button at the right of a tile's header to take the app out of the grid. It keeps running, and moves to a strip along the bottom of the window that shows its name and state like a header would (red if it crashed). Click it there to give it its tile back.
+
+`minimized = true` on an app starts it in the strip, for apps you rarely need to look at, such as a database or a background worker. Minimizing or restoring a tile in the window isn't saved: the next run starts as the config says.
+
 ## Links
 
 `url = "https://localhost:8002"` on an app shows a link in its header. Clicking it opens your default browser.

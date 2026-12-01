@@ -63,3 +63,4 @@ command = "charmap.exe"
 # encoding = "utf-8"         # utf-8 | oem | ansi: what the app writes, when its output is copied
 # quick_edit = true          # allow mouse selection in the console (off by default)
 # url = "http://localhost:8080"   # link in the tile header
+# minimized = true           # no tile at start: listed in the strip at the bottom of the window
