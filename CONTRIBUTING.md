@@ -18,7 +18,8 @@ This builds the three exes into `target\release`: `brady-bunch.exe` (the host), 
 
 - [docs/AGENTS.md](docs/AGENTS.md) is the complete reference, shipped in the release zip. Update it with every behaviour change.
 - [wiki/](wiki) holds the user guide. It's a copy of the GitHub wiki, which is a separate git repo (`https://github.com/ryancole/brady-bunch.wiki.git`): after changing pages here, copy them into a clone of that repo and push it.
-- [assets/gen-logo.js](assets/gen-logo.js) regenerates the logo and banner: `node assets/gen-logo.js assets`.
+- [assets/gen-logo.js](assets/gen-logo.js) regenerates the logo, the simplified small logo and the banner: `node assets/gen-logo.js assets`.
+- [assets/gen-ico.ps1](assets/gen-ico.ps1) rebuilds `assets/brady-bunch.ico` from those (renders each size with headless Edge): `pwsh assets/gen-ico.ps1`. `build.rs` embeds it into the exes through [assets/brady-bunch.rc](assets/brady-bunch.rc), which needs the Windows SDK's `rc.exe` (installed with the Visual Studio C++ build tools).
 
 ## Releasing
 

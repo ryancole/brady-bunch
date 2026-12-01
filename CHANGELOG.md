@@ -4,6 +4,10 @@ All notable changes to brady-bunch. Each release's section is used as its GitHub
 
 ## [Unreleased]
 
+### Added
+
+- An icon: the exes, the host window's title bar and its taskbar button show the brady-bunch logo instead of the default application icon. Small sizes use a simplified version of the logo.
+
 ## [0.10.0] - 2026-11-30
 
 ### Added

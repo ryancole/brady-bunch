@@ -236,15 +236,24 @@ unsafe fn run(cfg: config::Loaded, config_path: PathBuf) -> Result<()> {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let instance = GetModuleHandleW(None)?;
         let class = w!("BradyBunchHost");
-        let wc = WNDCLASSW {
+        // The icon build.rs embeds as resource 1, at the sizes the title bar and taskbar use.
+        let icon = |w, h| {
+            LoadImageW(Some(instance.into()), PCWSTR(1 as *const u16), IMAGE_ICON, w, h, LR_DEFAULTCOLOR)
+                .map(|h| HICON(h.0))
+                .unwrap_or_default()
+        };
+        let wc = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
             style: CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS,
             lpfnWndProc: Some(wndproc),
             hInstance: instance.into(),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
+            hIcon: icon(GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)),
+            hIconSm: icon(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)),
             lpszClassName: class,
             ..Default::default()
         };
-        if RegisterClassW(&wc) == 0 {
+        if RegisterClassExW(&wc) == 0 {
             return Err(windows::core::Error::from_thread());
         }
         let hwnd = CreateWindowExW(

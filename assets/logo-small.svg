@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>brady-bunch</title>
+  <rect width="512" height="512" rx="64" fill="#3b2416"/>
+  <g transform="translate(24.0 24.0)">
+    <rect width="145.3" height="145.3" rx="26" fill="#e8772e"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#b55d24"/>
+  </g>
+  <g transform="translate(183.3 24.0)">
+    <rect width="145.3" height="145.3" rx="26" fill="#2a9d8f"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#217a70"/>
+  </g>
+  <g transform="translate(342.7 24.0)">
+    <rect width="145.3" height="145.3" rx="26" fill="#f2b33d"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#bd8c30"/>
+  </g>
+  <g transform="translate(24.0 183.3)">
+    <rect width="145.3" height="145.3" rx="26" fill="#8f9c3a"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#707a2d"/>
+  </g>
+  <g transform="translate(183.3 183.3)">
+    <rect width="145.3" height="145.3" rx="26" fill="#2a1a10"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#120b06"/>
+    <path d="M44 66l36 30-36 30" fill="none" stroke="#f2b33d" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(342.7 183.3)">
+    <rect width="145.3" height="145.3" rx="26" fill="#c4512b"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#993f22"/>
+  </g>
+  <g transform="translate(24.0 342.7)">
+    <rect width="145.3" height="145.3" rx="26" fill="#5fa8c9"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#4a839d"/>
+  </g>
+  <g transform="translate(183.3 342.7)">
+    <rect width="145.3" height="145.3" rx="26" fill="#e58f8a"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#b3706c"/>
+  </g>
+  <g transform="translate(342.7 342.7)">
+    <rect width="145.3" height="145.3" rx="26" fill="#8e5a8b"/>
+    <path d="M0 26a26 26 0 0 1 26-26h93.3a26 26 0 0 1 26 26v10h-145.3z" fill="#6f466c"/>
+  </g>
+</svg>

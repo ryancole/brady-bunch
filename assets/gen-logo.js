@@ -79,7 +79,34 @@ const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" w
 </svg>
 `;
 
+// The same grid without faces or buttons, for icon sizes of 32px and below, where
+// that detail turns to mush. Bigger tiles and smaller gaps so the colours read.
+function smallGrid() {
+  const m = 24, gap = 14, t = (512 - 2 * m - 2 * gap) / 3, r = 26, bar = 36;
+  let s = '';
+  for (let i = 0; i < 9; i++) {
+    const col = i % 3, row = Math.floor(i / 3);
+    const x = m + col * (t + gap), y = m + row * (t + gap);
+    const fill = colors[i] || C.ink;
+    s += `
+  <g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+    <rect width="${t.toFixed(1)}" height="${t.toFixed(1)}" rx="${r}" fill="${fill}"/>
+    <path d="M0 ${r}a${r} ${r} 0 0 1 ${r}-${r}h${(t - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${bar - r}h-${t.toFixed(1)}z" fill="${colors[i] ? shade(fill) : '#120b06'}"/>`;
+    s += colors[i] ? '\n  </g>' : `
+    <path d="M44 66l36 30-36 30" fill="none" stroke="${C.mustard}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>`;
+  }
+  return s;
+}
+
+const iconSmall = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>brady-bunch</title>
+  <rect width="512" height="512" rx="64" fill="${C.bg}"/>${smallGrid()}
+</svg>
+`;
+
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'logo.svg'), icon);
+fs.writeFileSync(path.join(out, 'logo-small.svg'), iconSmall);
 fs.writeFileSync(path.join(out, 'banner.svg'), banner);
 console.log('wrote', out);

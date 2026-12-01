@@ -1,0 +1,3 @@
+// Embedded into every exe by build.rs. ID 1 is the icon Explorer and the taskbar show,
+// and the one the host window loads.
+1 ICON "brady-bunch.ico"
