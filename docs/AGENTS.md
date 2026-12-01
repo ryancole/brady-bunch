@@ -133,7 +133,7 @@ If `run`'s task fails, it exits `4`, the task's tile shows its output, and the a
 
 ```json
 {
-  "version": "0.9.0",
+  "version": "0.10.0",
   "host_pid": 1234,
   "started_at": "2026-11-25T17:02:11.408Z",
   "now": "2026-11-25T17:09:45.120Z",
@@ -188,7 +188,7 @@ If `run`'s task fails, it exits `4`, the task's tile shows its output, and the a
 | `stopping` | Being stopped (shutdown, or `brady-ctl stop`). |
 | `stopped` | Stopped. `last_stop` says how: `{"by": "ctrl-c" \| "close" \| "kill" \| "exited", "ms": 1834}`. |
 
-Times are UTC, ISO 8601 with milliseconds; `now` is the host's clock, to compare against. `launched_at` is when the current (or last) run was launched, so after `brady-ctl restart` it tells you whether you're looking at the new process. `ready_at` is when it became ready (for apps without a `ready` check, the launch time; `null` for tasks). `exited_at` is when it exited, failed to launch or was stopped, and is cleared at the next launch. `uptime_ms` is set while it's running. `healthy` is `null` without a `health` check (or before the app is ready), else `true`/`false`. `minimized` is whether the app is in the strip at the bottom of the window instead of the grid, as the window currently has it (always `false` for tasks). `crashed` is `true` from an exit with a non-zero code or a failed launch (not a stop) until the app is launched again.
+Times are UTC, ISO 8601 with milliseconds; `now` is the host's clock, to compare against. `launched_at` is when the current (or last) run was launched, so after `brady-ctl restart` it tells you whether you're looking at the new process. `ready_at` is when it became ready (for apps without a `ready` check, the launch time; `null` for tasks). `exited_at` is when it exited, failed to launch or was stopped, and is cleared at the next launch. `uptime_ms` is set while it's running. `healthy` is `null` without a `health` check (or before the app is ready), else `true`/`false`. `minimized` is whether the app is in the strip at the bottom of the window instead of the grid, as the window currently has it (for a task that failed, `false` while its tile is shown for the failure). `crashed` is `true` from an exit with a non-zero code or a failed launch (not a stop) until the app is launched again.
 
 `ready` is what dependents wait for. `pid` is the launched process (for console apps, `conhost.exe`) and is `null` when nothing is running. `event_log` and each app's `log` are absolute paths with `.` and `..` resolved (`null` when not set). To see an app's output, use `brady-ctl tail <app>`, or `log` in the config; for the host's events, `brady-ctl events`.
 
@@ -239,7 +239,7 @@ Per `[[app]]`:
 | `restart` | `"never"`, `"on-failure"` or `"always"` | `"never"` | Relaunch the app after it exits on its own. `on-failure` covers a non-zero exit code or a failed launch. |
 | `restart_delay_ms` | integer | `1000` | Wait before an automatic restart. It doubles, up to 30s, each time the app exits within 10s of starting, and resets once it runs longer. |
 
-Per `[[task]]`: `command` (required), `name`, `cwd`, `env`, `path_prepend`, `path_append`, `console`, `log`, `encoding`, `quick_edit`, `shutdown`, `shutdown_timeout_ms`, and `exit_with`, which defaults to `"main"` for tasks so build servers left behind don't hold them open. Tasks also take `stops`: the apps `brady-ctl run <task>` stops before rerunning it and starts again after, e.g. `stops = ["api", "worker"]` for a build whose output those apps lock. Names left out by `--profile`/`--only`/`--skip` are ignored. And `skip_if_running = ["web"]`: before the task runs, the named apps' `running_if` (or `skip_if_ready`) checks are run, and if one finds its app running elsewhere, the task is skipped (state `skipped`, counting as done), e.g. so `npm install` doesn't touch `node_modules` while another dev server uses it. The apps must have such a check; they needn't be in the selection. An app this host is running itself doesn't count (`stops` is for those).
+Per `[[task]]`: `command` (required), `name`, `cwd`, `env`, `path_prepend`, `path_append`, `console`, `log`, `encoding`, `quick_edit`, `shutdown`, `shutdown_timeout_ms`, and `exit_with`, which defaults to `"main"` for tasks so build servers left behind don't hold them open. Tasks also take `stops`: the apps `brady-ctl run <task>` stops before rerunning it and starts again after, e.g. `stops = ["api", "worker"]` for a build whose output those apps lock. Names left out by `--profile`/`--only`/`--skip` are ignored. And `skip_if_running = ["web"]`: before the task runs, the named apps' `running_if` (or `skip_if_ready`) checks are run, and if one finds its app running elsewhere, the task is skipped (state `skipped`, counting as done), e.g. so `npm install` doesn't touch `node_modules` while another dev server uses it. The apps must have such a check; they needn't be in the selection. An app this host is running itself doesn't count (`stops` is for those). Tasks also take `minimized` (see Tasks); `[defaults]` doesn't set it for them.
 
 Config rules:
 
@@ -272,6 +272,8 @@ Dependents only wait at launch. If a dependency exits or restarts later, apps al
 `[[task]]` entries are setup steps such as builds and package installs. They run one at a time in config order, each to completion, before any app is launched. The running task has a tile; once every task has succeeded, the task tile disappears and the apps start.
 
 If a task exits with a non-zero code, everything after it waits. Its tile stays, with the error output, and the apps show `waiting for <task> (exited with code N)`. Press Enter in the task's console, or run `brady-ctl run <task>`, to run it again; when it succeeds, startup continues.
+
+`minimized = true` runs a task without a tile: while it runs it's listed in the strip at the bottom of the window, and once it succeeds it drops out of the strip. Startup still waits for it. If it fails, its tile comes back (red, with its output) until it's run again, and a rerun goes back to the strip. Use it for routine steps nobody needs to watch, such as `npm install`.
 
 After startup, `brady-ctl run <task>` reruns a task while the apps are up, for example to rebuild. Its tile reappears while it runs. Apps holding files the task writes must be stopped first, or the task fails on locked files (MSBuild's MSB3027/MSB3021): list them in the task's `stops`, or pass `--stop`. `run` stops them, dependents first, reruns the task, and starts them again once it succeeds, each waiting for its dependencies as usual.
 
@@ -382,7 +384,7 @@ QuickEdit is off in embedded consoles, so clicking one can't start a text select
 
 Double-clicking a tile's header zooms that tile to fill the window, hiding the others (their apps keep running). Zooming a tile also focuses it. Double-clicking again restores the grid.
 
-The **_** button at the right of an app's header minimizes the tile: the app keeps running, and moves to a strip along the bottom of the window, which shows each minimized app's name and state (red if it crashed). Clicking it there puts its tile back in the grid. Apps with `minimized = true` start there. Changes made in the window last until the host exits; they aren't saved with the layout.
+The **_** button at the right of an app's header minimizes the tile: the app keeps running, and moves to a strip along the bottom of the window, which shows each minimized app's name and state (red if it crashed). Clicking it there puts its tile back in the grid. Apps with `minimized = true` start there, and so do tasks with it while they run (see Tasks). Changes made in the window last until the host exits; they aren't saved with the layout.
 
 When an app crashes (exits on its own with a non-zero code, or fails to launch), its header turns red and the host's taskbar button flashes until the window is brought to the front. The red stays until the app is launched again. Stops (shutdown, `brady-ctl stop`) never count. `flash_on_crash = false` turns off the flashing.
 

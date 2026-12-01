@@ -4,6 +4,12 @@ All notable changes to brady-bunch. Each release's section is used as its GitHub
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-30
+
+### Added
+
+- `[[task]]` entries take `minimized = true` too. The task runs without a tile, listed in the strip at the bottom of the window while it runs, and drops out once it succeeds. Startup still waits for it and still halts if it fails; a failed minimized task gets its tile back, red and with its output, until it's run again. `[defaults]` still applies only to apps. Status JSON's `minimized` now covers tasks.
+
 ## [0.9.0] - 2026-11-30
 
 ### Added

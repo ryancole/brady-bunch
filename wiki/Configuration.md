@@ -85,6 +85,7 @@ Setup steps that run before the apps. They take `command` (required), `name`, `c
 |---|---|
 | `stops` | Apps that `brady-ctl run <task>` stops before rerunning the task and starts again after. |
 | `skip_if_running` | Apps whose `running_if`/`skip_if_ready` check is run first; if one is running elsewhere, the task is skipped. |
+| `minimized` | Run without a tile, listed in the strip at the bottom of the window. Startup still waits for it; if it fails, its tile comes back. `[defaults]` doesn't set it for tasks. |
 
 See [Tasks and Rebuilds](Tasks-and-Rebuilds).
 

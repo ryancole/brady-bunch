@@ -22,7 +22,7 @@ To select text, press **Ctrl+M** (mark mode) in the console. To have normal mous
 
 Click the **_** button at the right of a tile's header to take the app out of the grid. It keeps running, and moves to a strip along the bottom of the window that shows its name and state like a header would (red if it crashed). Click it there to give it its tile back.
 
-`minimized = true` on an app starts it in the strip, for apps you rarely need to look at, such as a database or a background worker. Minimizing or restoring a tile in the window isn't saved: the next run starts as the config says.
+`minimized = true` on an app starts it in the strip, for apps you rarely need to look at, such as a database or a background worker. On a `[[task]]`, it keeps the task in the strip while it runs; the task drops out once it succeeds, and its tile comes back if it fails. Minimizing or restoring a tile in the window isn't saved: the next run starts as the config says.
 
 ## Links
 

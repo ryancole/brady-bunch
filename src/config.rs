@@ -302,6 +302,10 @@ pub struct TaskConfig {
     /// Don't run the task if one of these apps is found already running elsewhere.
     #[serde(default)]
     pub skip_if_running: Vec<String>,
+    /// Run without a tile, listed in the strip at the bottom of the window; the tile
+    /// comes back if the task fails.
+    #[serde(default)]
+    pub minimized: bool,
 }
 
 fn task_exit_with() -> ExitWith {
@@ -327,6 +331,7 @@ impl From<TaskConfig> for AppConfig {
             task: true,
             stops: t.stops,
             skip_if_running: t.skip_if_running,
+            minimized: t.minimized,
             ..Default::default()
         }
     }
@@ -1085,12 +1090,14 @@ mod tests {
     }
 
     #[test]
-    fn minimized_is_per_app_with_a_default_and_not_for_tasks() {
+    fn minimized_is_per_entry_and_defaults_only_reach_apps() {
         let l = load_str("[defaults]\nminimized = true\n[[app]]\ncommand = 'x'\n[[app]]\ncommand = 'y'\nminimized = false\n")
             .unwrap();
         assert!(l.entries[0].minimized && !l.entries[1].minimized);
-        let e = load_str("[[task]]\ncommand = 't'\nminimized = true\n[[app]]\ncommand = 'y'\n").unwrap_err();
-        assert!(e.contains("minimized"), "{e}");
+        // Tasks take it too, but [defaults] still only applies to apps.
+        let l = load_str("[defaults]\nminimized = true\n[[task]]\ncommand = 's'\n[[task]]\ncommand = 't'\nminimized = true\n[[app]]\ncommand = 'y'\n")
+            .unwrap();
+        assert!(!l.entries[0].minimized && l.entries[1].minimized && l.entries[2].minimized);
     }
 
     #[test]

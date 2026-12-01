@@ -6,7 +6,7 @@ Run your whole dev stack in one window. brady-bunch starts a list of Windows pro
 
 - **One window, every app.** Console and GUI apps are embedded side by side. Click a tile to type into it; double-click its header to zoom it.
 - **Starts things in order.** An app can wait until another is listening on a port, answering HTTP, or has printed a line in its output.
-- **Builds first.** Setup tasks such as `dotnet build` or `npm ci` run before any app starts, and a failed build stays on screen.
+- **Builds first.** Setup tasks such as `dotnet build` or `npm ci` run before any app starts, and a failed build stays on screen. Routine ones can run minimized, out of the way unless they fail.
 - **Shuts down gracefully.** Closing the window sends each app Ctrl+C (or a close message), in reverse dependency order, and only kills what's left after a timeout. Even if the host crashes, Windows cleans up every child process.
 - **Scriptable.** `brady-ctl up` starts the stack and returns once it's ready; `brady-ctl down` stops it.
 

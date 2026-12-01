@@ -18,6 +18,7 @@ stops = ["api", "worker"]
 
 - One at a time, in config order, each to completion, before any app is launched.
 - The running task has a tile. Once every task has succeeded, the task tile disappears and the apps start.
+- A task with `minimized = true` runs without a tile, listed in the strip at the bottom of the window. If it fails, its tile comes back so you can read the errors.
 - Tasks default to `exit_with = "main"`, so build servers left running don't hold them open.
 
 ## When a task fails

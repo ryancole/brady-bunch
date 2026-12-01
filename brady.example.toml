@@ -29,6 +29,7 @@ shutdown_timeout_ms = 5000   # per shutdown step, before escalating
 # command = 'dotnet build src\App.sln -nodeReuse:false'
 # stops = ["api"]           # brady-ctl run build stops these first (they lock the output) and restarts them
 # skip_if_running = ["web"]  # skip it while that app is already running elsewhere (needs the app's running_if)
+# minimized = true          # no tile while it runs (listed in the strip); the tile comes back if it fails
 
 [[app]]
 name = "ping"

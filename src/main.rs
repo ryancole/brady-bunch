@@ -100,8 +100,8 @@ struct Ui {
     zoomed: Option<usize>,
     /// Tile whose window last received keyboard focus; restored when the host is reactivated.
     focused: Option<usize>,
-    /// Which tiles were in the grid at the last layout.
-    shown: Vec<bool>,
+    /// Which tiles were in the grid, and which entries in the strip, at the last layout.
+    shown: (Vec<bool>, Vec<usize>),
     /// Apps shown in the strip at the bottom of the window instead of as a tile.
     minimized: Vec<bool>,
     /// What the left button went down on; a button or strip entry acts only if it's
@@ -293,8 +293,8 @@ unsafe fn run(cfg: config::Loaded, config_path: PathBuf) -> Result<()> {
                 start_after_stop: vec![false; n],
                 zoomed: None,
                 focused: None,
-                shown: Vec::new(),
-                minimized: cfg.entries.iter().map(|e| e.minimized && !e.task).collect(),
+                shown: (Vec::new(), Vec::new()),
+                minimized: cfg.entries.iter().map(|e| e.minimized).collect(),
                 pressed: None,
                 links: Vec::new(),
                 min_buttons: Vec::new(),
@@ -525,7 +525,7 @@ impl Ui {
                 let _ = FlashWindowEx(&info);
             }
         }
-        if relayout || self.shown_tiles() != self.shown {
+        if relayout || (self.shown_tiles(), self.tray()) != self.shown {
             self.layout();
         }
         if repaint {
@@ -574,17 +574,29 @@ impl Ui {
         (0..self.children.len()).find(|&i| self.children[i].cfg.task && !self.children[i].is_done())
     }
 
-    /// Whether each tile is in the grid: selected apps unless minimized, tasks only while running setup.
-    fn shown_tiles(&self) -> Vec<bool> {
-        let task = self.current_task();
-        (0..self.children.len())
-            .map(|i| self.selected[i] && !self.minimized[i] && (!self.children[i].cfg.task || Some(i) == task))
-            .collect()
+    /// Whether child `i` is in the strip rather than the grid. A minimized task that
+    /// failed gets its tile back until it's run again, since startup waits on it.
+    fn is_minimized(&self, i: usize) -> bool {
+        let c = &self.children[i];
+        self.minimized[i] && !(c.cfg.task && c.crashed)
     }
 
-    /// The minimized apps, in config order.
+    /// Whether child `i` is on screen at all, as a tile or in the strip: selected apps
+    /// always, tasks only while they're the one running setup.
+    fn present(&self, i: usize, task: Option<usize>) -> bool {
+        self.selected[i] && (!self.children[i].cfg.task || Some(i) == task)
+    }
+
+    /// Whether each tile is in the grid.
+    fn shown_tiles(&self) -> Vec<bool> {
+        let task = self.current_task();
+        (0..self.children.len()).map(|i| self.present(i, task) && !self.is_minimized(i)).collect()
+    }
+
+    /// The entries of the minimized strip, in config order (tasks first).
     fn tray(&self) -> Vec<usize> {
-        (0..self.children.len()).filter(|&i| self.selected[i] && self.minimized[i]).collect()
+        let task = self.current_task();
+        (0..self.children.len()).filter(|&i| self.present(i, task) && self.is_minimized(i)).collect()
     }
 
     /// The strip of minimized apps along the bottom of the window, if there are any.
@@ -705,7 +717,7 @@ impl Ui {
     }
 
     fn layout(&mut self) {
-        self.shown = self.shown_tiles();
+        self.shown = (self.shown_tiles(), self.tray());
         let cells = self.cells();
         for (i, (c, cell)) in self.children.iter().zip(&cells).enumerate() {
             if let Some(w) = &c.window {
@@ -952,7 +964,7 @@ impl Ui {
 
     /// Move app `i` out of the grid into the strip at the bottom, or back.
     fn set_minimized(&mut self, i: usize, on: bool) {
-        if self.minimized[i] == on {
+        if self.is_minimized(i) == on {
             return;
         }
         self.minimized[i] = on;
@@ -1219,7 +1231,7 @@ impl Ui {
                     } else {
                         added.push(i);
                     }
-                    self.minimized.push(e.minimized && !e.task);
+                    self.minimized.push(e.minimized);
                     self.children.push(c);
                     self.selected.push(true);
                     self.start_after_stop.push(false);
@@ -1381,7 +1393,7 @@ impl Ui {
             "depends_on": self.deps[i].iter().map(|&d| self.children[d].name.as_str()).collect::<Vec<_>>(),
             "command": c.cfg.command,
             "url": c.cfg.url,
-            "minimized": self.minimized[i],
+            "minimized": self.is_minimized(i),
             "log": c.cfg.log,
             "last_stop": c.last_stop.map(|s| json!({ "by": s.by.as_str(), "ms": s.ms })),
             "healthy": c.healthy,
